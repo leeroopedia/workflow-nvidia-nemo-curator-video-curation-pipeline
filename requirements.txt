@@ -1,0 +1,22 @@
+# Core dependencies
+numpy>=1.24.0
+pyyaml>=6.0
+Pillow>=9.0
+
+# Video processing
+# FFmpeg must be installed separately: apt install ffmpeg
+
+# Testing
+pytest>=7.0
+
+# GPU-accelerated stages (optional, requires NVIDIA hardware)
+# Install separately based on your setup:
+#   pip install nemo_curator[video]   # Full video curation support
+#   pip install nemo_curator[gpu]     # GPU-accelerated deduplication
+#
+# Key optional dependencies:
+#   torch>=2.0                  # PyTorch (TransNetV2, aesthetic filter, embeddings)
+#   cudf                        # RAPIDS cuDF (semantic deduplication)
+#   cuml                        # RAPIDS cuML KMeans (semantic deduplication)
+#   cupy                        # CuPy GPU arrays
+#   ray                         # Distributed execution

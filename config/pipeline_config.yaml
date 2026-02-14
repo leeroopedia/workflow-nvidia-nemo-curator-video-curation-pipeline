@@ -1,0 +1,147 @@
+# Video Curation Pipeline Configuration
+# ========================================
+# This file contains the default configuration for the NeMo Curator
+# Video Curation Pipeline. Adjust parameters based on your hardware,
+# dataset characteristics, and quality requirements.
+
+# --- General Settings ---
+general:
+  input_video_path: "./data/raw_videos"
+  output_path: "./data/curated_output"
+  cache_path: "./data/cache"
+  log_level: "INFO"
+  # Maximum number of videos to process (null for no limit)
+  video_limit: null
+
+# --- Step 1: Video Ingestion ---
+ingestion:
+  # Target partition size for file grouping
+  blocksize: "1GiB"
+  # Video file extensions to include
+  file_extensions:
+    - ".mp4"
+    - ".avi"
+    - ".mkv"
+    - ".mov"
+    - ".webm"
+  # Enable verbose metadata logging
+  verbose: false
+
+# --- Step 2: Video Clipping ---
+clipping:
+  # Clipping method: "transnetv2" for scene detection, "fixed_stride" for uniform clips
+  method: "transnetv2"
+
+  transnetv2:
+    model_dir: "models/transnetv2"
+    # Shot boundary detection confidence threshold
+    threshold: 0.4
+    # Minimum clip duration in seconds
+    min_length_s: 2.0
+    # Maximum clip duration in seconds
+    max_length_s: 10.0
+    # How to handle clips exceeding max length: "truncate" or "stride"
+    max_length_mode: "stride"
+    # Seconds to crop from scene start/end boundaries
+    crop_s: 0.5
+
+  fixed_stride:
+    clip_len_s: 10.0
+    clip_stride_s: 10.0
+    min_clip_length_s: 2.0
+
+  transcoding:
+    # Video encoder: "libx264", "libopenh264", "h264_nvenc"
+    encoder: "libx264"
+    encode_batch_size: 16
+    num_clips_per_chunk: 32
+    use_hwaccel: false
+
+# --- Step 3: Frame Extraction ---
+frame_extraction:
+  # Frame extraction policies for downstream stages
+  target_fps: 2.0
+  # Number of CPU threads for decoding
+  num_cpus: 3
+  verbose: false
+
+# --- Step 4: Clip Filtering ---
+filtering:
+  motion:
+    enabled: true
+    # Global mean motion threshold (clips below are removed)
+    global_mean_threshold: 0.00098
+    # Per-patch minimum motion threshold
+    per_patch_min_256_threshold: 0.000001
+    # Set to true to compute scores without filtering
+    score_only: false
+    batch_size: 256
+
+  aesthetic:
+    enabled: true
+    model_dir: "models/clip_aesthetic"
+    # Minimum aesthetic score to keep a clip
+    score_threshold: 0.5
+    # How to aggregate per-frame scores: "mean" or "min"
+    reduction: "min"
+    target_fps: 1.0
+
+# --- Step 5: Caption Generation ---
+captioning:
+  preparation:
+    model_variant: "qwen"
+    # Prompt template: "default", "av", "av-surveillance"
+    prompt_variant: "default"
+    sampling_fps: 2.0
+    window_size: 256
+    remainder_threshold: 128
+
+  generation:
+    model_dir: "models/qwen_vl"
+    model_variant: "qwen"
+    caption_batch_size: 16
+    fp8: false
+    max_output_tokens: 512
+
+  enhancement:
+    enabled: true
+    model_dir: "models/qwen_lm"
+    model_variant: "qwen"
+    prompt_variant: "default"
+    model_batch_size: 128
+    fp8: false
+    max_output_tokens: 512
+
+# --- Step 6: Embedding Computation ---
+embedding:
+  model_dir: "models/cosmos_embed1"
+  # Resolution variant: "224p", "336p", "448p"
+  variant: "336p"
+  target_fps: 2.0
+  gpu_memory_gb: 20
+  # Optional text prompts for text-video similarity verification
+  texts_to_verify: null
+
+# --- Step 7: Semantic Deduplication ---
+deduplication:
+  enabled: true
+  # Number of KMeans clusters
+  n_clusters: 1000
+  embedding_field: "embeddings"
+  distance_metric: "cosine"
+  # Similarity threshold for duplicate identification
+  # Documents with cosine_sim >= 1.0 - eps are duplicates
+  eps: 0.05
+  # Which document to keep per duplicate group: "hard", "easy", "random"
+  which_to_keep: "hard"
+  pairwise_batch_size: 1024
+
+# --- Step 8: Export ---
+export:
+  upload_clips: true
+  generate_embeddings: true
+  generate_previews: true
+  generate_captions: true
+  embedding_algorithm: "cosmos-embed1"
+  max_workers: 6
+  dry_run: false
